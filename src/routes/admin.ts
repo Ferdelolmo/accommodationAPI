@@ -34,11 +34,12 @@ const PriceUpdateSchema = z.object({
     price: z.number().optional(),
     modifier: z.string().optional(),
     daysOfWeek: z.array(z.number()).optional(), // 0-6, 0 is Sunday
+    isBlocked: z.boolean().optional(),
 });
 
 router.post('/prices', authenticateToken, (req, res) => {
     try {
-        const { startDate, endDate, price, modifier, daysOfWeek } = PriceUpdateSchema.parse(req.body);
+        const { startDate, endDate, price, modifier, daysOfWeek, isBlocked } = PriceUpdateSchema.parse(req.body);
 
         const start = new Date(startDate);
         const end = new Date(endDate);
@@ -50,15 +51,17 @@ router.post('/prices', authenticateToken, (req, res) => {
 
             const dateStr = d.toISOString().split('T')[0];
             const isWeekend = (dayOfWeek === 5 || dayOfWeek === 6) ? 1 : 0; // Friday and Saturday
+            const blockedVal = isBlocked ? 1 : 0;
 
             // Upsert
             const stmt = db.prepare(`
-        INSERT INTO prices (date, price, is_weekend, modifier)
-        VALUES (?, ?, ?, ?)
+        INSERT INTO prices (date, price, is_weekend, modifier, is_blocked)
+        VALUES (?, ?, ?, ?, ?)
         ON CONFLICT(date) DO UPDATE SET
           price = excluded.price,
           is_weekend = excluded.is_weekend,
-          modifier = excluded.modifier
+          modifier = excluded.modifier,
+          is_blocked = excluded.is_blocked
       `);
 
             // If price is not provided, we might want to keep existing or calculate based on modifier
@@ -66,7 +69,7 @@ router.post('/prices', authenticateToken, (req, res) => {
             // Simplified: Price is required for bulk update for now, or we handle logic better.
             // Let's assume the user provides the base price.
 
-            stmt.run(dateStr, price || 0, isWeekend, modifier || null);
+            stmt.run(dateStr, price || 0, isWeekend, modifier || null, blockedVal);
             updates.push(dateStr);
         }
 

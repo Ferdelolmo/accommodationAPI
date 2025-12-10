@@ -77,7 +77,12 @@ router.get('/', async (req, res) => {
 
             // Logic: "if the apartment is available (any of the 2), then we should show up the price"
             // So if (Deluxe is Free) OR (Suite is Free) -> Available.
-            const isAvailable = !isDeluxeBooked || !isSuiteBooked;
+            let isAvailable = !isDeluxeBooked || !isSuiteBooked;
+
+            // Manual Block Override
+            if (priceData && priceData.is_blocked) {
+                isAvailable = false;
+            }
 
             let finalPrice = 100; // Default base price
             let isWeekend = (d.getDay() === 5 || d.getDay() === 6);
